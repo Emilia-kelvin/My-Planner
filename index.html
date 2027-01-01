@@ -17,7 +17,8 @@ button.p{background:var(--accent);border-color:var(--accent);color:#fff}
 button.x{border:0;background:none;color:var(--mut);padding:2px 7px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style></head><body>
+</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#a8446a"><meta name="apple-mobile-web-app-capable" content="yes">
+</head><body>
 <style>
 #app{display:flex;min-height:100vh}
 aside{width:232px;flex:none;background:var(--side);color:var(--sidefg,#fff);padding:18px 10px;position:sticky;top:0;height:100vh;overflow:auto;z-index:20}
@@ -1254,6 +1255,35 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .card[class*=dz-]:not(.dz-0) .row{background:#ffffffe6;border-radius:16px;padding:5px 9px;margin:5px 0}
 </style>`);
 
+
+/* ---------- seasons and food shelf ---------- */
+const SEASONS=[['New year reset','Blush pink','Start gently and build routines'],['Harmattan','Espresso','Moisturise, drink water, keep warm'],['Rainy season','Sage','Cosy study and indoor workouts'],['Exam / study season','Soft plum','Focus and rest well'],['December detty season','Burgundy','Outings, family and joy']].map((s,i)=>({id:'s'+i,n:s[0],t:s[1],f:s[2],items:[]}));
+const MEALS=['Breakfast','Lunch','Dinner','Snacks and drinks'];
+const FOODS=[['Akara, pap with milk and groundnuts','Yam and egg sauce with avocado','Bread, fried egg and full-cream Milo','Moi moi with custard'],['Jollof rice, chicken and fried plantain','Pounded yam with egusi soup','Beans porridge with plantain and palm oil','Fried rice and turkey'],['Afang soup with fufu','Edikang ikong with garri (eba)','Coconut rice and fish','Yam porridge with fish'],['Banana and groundnuts','Zobo with puff puff','Tiger nut and date drink','Greek yoghurt, oats and honey']].flatMap((l,m)=>l.map((n,i)=>({id:'f'+m+i,m:MEALS[m],n})));
+const seasons=()=>get('seasons',SEASONS),foods=()=>get('foodshelf',FOODS);
+const nowSeason=()=>{const l=seasons();return l.find(s=>s.id===get('season','s0'))||l[0]};
+const sb=(a,id,label,cls)=>`<button class="${cls||'x'}" data-s="${a}" data-id="${id}">${label}</button>`;
+PAGES.seasons=()=>{const s=nowSeason();return head('My seasons','Tap a season to switch your colours and focus.',sb('new','','+ New season','p'))+`<div class="pills">${seasons().map(x=>sb('use',x.id,esc(x.n),s&&x.id===s.id?'p':'')).join('')}</div><div class="grid">${s?card(esc(s.n),`<p><i>${esc(s.f)}</i></p>${s.items.map(i=>`<div class="row">${`<input type="checkbox" data-sc="${i.id}" ${i.d?'checked':''} aria-label="Done">`}<span style="flex:1">${esc(i.t)}</span>${sb('deltask',i.id,'×')}</div>`).join('')}${sb('task','','+ Add a goal')}`,sb('edit',s.id,'✎ Edit'),'wide'):'<p class="mut">Add your first season.</p>'}</div>`};
+const shelf=()=>MEALS.map(m=>card(m,foods().filter(f=>f.m===m).map(f=>`<div class="row" style="border-bottom:5px solid var(--accent);padding:6px 0"><span style="flex:1">📗 ${esc(f.n)}</span>${sb('food',f.id,'✎')}</div>`).join('')+sb('food','','+ Add food'))).join('');
+EXTRA.wellness.push(['food','🍲 Food shelf',shelf]);
+HQ.push(['seasons','🍂 My seasons']);
+const seasonDraw=render;
+render=function(){seasonDraw();const s=nowSeason();if(s&&route()==='home')$('#view').insertAdjacentHTML('afterbegin',`<a class="card" href="#seasons" style="display:block;margin-bottom:10px;text-decoration:none">🍂 <b>${esc(s.n)}</b> · ${esc(s.f)}</a>`)};
+const editS=f=>{const l=clone(seasons()),s=l.find(x=>x.id===nowSeason().id);f(s,l);set('seasons',l)};
+const useSeason=s=>{set('season',s.id);set('look',{...look(),theme:s.t,side:''})};
+function seasonForm(s){modal(s?'Edit season':'New season',[['n','Name',s?s.n:''],['f','Focus',s?s.f:''],['t','Colours',s?s.t:'Blush pink',Object.keys(THEMES)]],v=>{if(!v.n.trim())return false;const l=clone(seasons()),x=s?l.find(y=>y.id===s.id):{id:uid(),items:[]};Object.assign(x,v);if(!s)l.push(x);set('seasons',l);useSeason(x)},s?[['Delete season',()=>sure('Delete this season?',()=>set('seasons',seasons().filter(x=>x.id!==s.id)))]]:[])}
+function foodForm(f){modal(f?'Edit food':'Add food',[['n','Food',f?f.n:''],['m','Meal',f?f.m:'Breakfast',MEALS]],v=>{if(!v.n.trim())return false;const l=clone(foods());if(f)Object.assign(l.find(x=>x.id===f.id),v);else l.push({id:uid(),...v});set('foodshelf',l)},f?[['Delete',()=>{set('foodshelf',foods().filter(x=>x.id!==f.id));close();render()}]]:[])}
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-s]');if(!el||mode==='loading')return;const{s:a,id}=el.dataset;
+ if(a==='new')return seasonForm();
+ if(a==='edit')return seasonForm(seasons().find(x=>x.id===id));
+ if(a==='food')return foodForm(foods().find(x=>x.id===id));
+ if(a==='task')return modal('Add a season goal',[['t','Goal','']],v=>{if(!v.t.trim())return false;editS(s=>s.items.push({id:uid(),t:v.t}))});
+ if(a==='use')useSeason(seasons().find(x=>x.id===id));
+ if(a==='deltask')editS(s=>s.items=s.items.filter(i=>i.id!==id));
+ render()});
+document.addEventListener('change',ev=>{const id=ev.target.dataset.sc;if(id){editS(s=>s.items.find(i=>i.id===id).d=ev.target.checked);render()}});
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script>
 </body></html>
